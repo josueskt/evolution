@@ -37,6 +37,7 @@ import {
   KeyType,
   MediaMessage,
   Options,
+  Quoted,
   SendAudioDto,
   SendButtonsDto,
   SendContactDto,
@@ -79,7 +80,6 @@ import { BadRequestException, InternalServerErrorException, NotFoundException } 
 import ffmpegPath from '@ffmpeg-installer/ffmpeg';
 import { Boom } from '@hapi/boom';
 import { createId as cuid } from '@paralleldrive/cuid2';
-import { Instance, Message } from '@prisma/client';
 import { createJid } from '@utils/createJid';
 import { fetchLatestWaWebVersion } from '@utils/fetchLatestWaWebVersion';
 import { makeProxyAgent, makeProxyAgentUndici } from '@utils/makeProxyAgent';
@@ -477,7 +477,7 @@ export class BaileysStartupService extends ChannelStartupService {
       this.logger.info(
         `
         ┌──────────────────────────────┐
-        │    CONNECTED TO WHATSAPP     │
+        │    CONNECTED TO WHATSAPP JOS │
         └──────────────────────────────┘`.replace(/^ +/gm, '  '),
       );
       this.logger.info(
@@ -2093,7 +2093,7 @@ export class BaileysStartupService extends ChannelStartupService {
         };
       } else {
         const instanceNames = instanceName ? [instanceName] : null;
-        const info: Instance = await waMonitor.instanceInfo(instanceNames);
+        const info = await waMonitor.instanceInfo(instanceNames);
         const business = await this.fetchBusinessProfile(jid);
 
         return {
@@ -2341,11 +2341,19 @@ export class BaileysStartupService extends ChannelStartupService {
       const linkPreview = options?.linkPreview != false ? undefined : false;
 
       let quoted: WAMessage;
+      let contextInfo = options?.contextInfo ? { ...options.contextInfo } : undefined;
 
-      if (options?.quoted) {
-        const m = options?.quoted;
+      const quotedFromContextInfo = contextInfo?.stanzaId
+        ? ({ key: { id: contextInfo.stanzaId } } as proto.IMessageKey)
+        : undefined;
 
-        const msg = m?.message ? m : ((await this.getMessage(m.key, true)) as WAMessage);
+      const quotedPayload =
+        options?.quoted ?? (quotedFromContextInfo ? ({ key: quotedFromContextInfo } as Quoted) : null);
+
+      if (quotedPayload) {
+        const msg = quotedPayload?.message
+          ? quotedPayload
+          : ((await this.getMessage(quotedPayload.key, true)) as WAMessage);
 
         if (msg) {
           quoted = msg;
@@ -2355,7 +2363,6 @@ export class BaileysStartupService extends ChannelStartupService {
       let messageSent: WAMessage;
 
       let mentions: string[];
-      let contextInfo: any;
 
       if (isJidGroup(sender)) {
         let group;
@@ -2392,6 +2399,7 @@ export class BaileysStartupService extends ChannelStartupService {
           quoted,
           null,
           group?.ephemeralDuration,
+          contextInfo,
           // group?.participants,
         );
       } else {
@@ -2399,12 +2407,9 @@ export class BaileysStartupService extends ChannelStartupService {
           mentionedJid: [],
           groupMentions: [],
           //expiration: 7776000,
-          ephemeralSettingTimestamp: {
-            low: Math.floor(Date.now() / 1000) - 172800,
-            high: 0,
-            unsigned: false,
-          },
+          ephemeralSettingTimestamp: Math.floor(Date.now() / 1000) - 172800,
           disappearingMode: { initiator: 0 },
+          ...(contextInfo ?? {}),
         };
         messageSent = await this.sendMessage(
           sender,
@@ -2640,6 +2645,7 @@ export class BaileysStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         linkPreview: data?.linkPreview,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
@@ -2656,6 +2662,7 @@ export class BaileysStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         linkPreview: data?.linkPreview,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
@@ -2970,6 +2977,7 @@ export class BaileysStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
       },
@@ -2992,6 +3000,7 @@ export class BaileysStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
       },
@@ -3023,6 +3032,7 @@ export class BaileysStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
       },
@@ -3224,7 +3234,7 @@ export class BaileysStartupService extends ChannelStartupService {
         const result = this.sendMessageWithTyping<AnyMessageContent>(
           data.number,
           { audio: convert, ptt: true, mimetype: 'audio/ogg; codecs=opus' },
-          { presence: 'recording', delay: data?.delay },
+          { presence: 'recording', delay: data?.delay, contextInfo: data?.contextInfo },
           isIntegration,
         );
 
@@ -3241,7 +3251,7 @@ export class BaileysStartupService extends ChannelStartupService {
         ptt: true,
         mimetype: 'audio/ogg; codecs=opus',
       },
-      { presence: 'recording', delay: data?.delay },
+      { presence: 'recording', delay: data?.delay, contextInfo: data?.contextInfo },
       isIntegration,
     );
   }
@@ -3355,6 +3365,7 @@ export class BaileysStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
       });
@@ -3407,6 +3418,7 @@ export class BaileysStartupService extends ChannelStartupService {
       delay: data?.delay,
       presence: 'composing',
       quoted: data?.quoted,
+      contextInfo: data?.contextInfo,
       mentionsEveryOne: data?.mentionsEveryOne,
       mentioned: data?.mentioned,
     });
@@ -3427,6 +3439,7 @@ export class BaileysStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
       },
@@ -3450,6 +3463,7 @@ export class BaileysStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
       },
@@ -3494,7 +3508,7 @@ export class BaileysStartupService extends ChannelStartupService {
       };
     }
 
-    return await this.sendMessageWithTyping(data.number, { ...message }, {});
+    return await this.sendMessageWithTyping(data.number, { ...message }, { contextInfo: data?.contextInfo });
   }
 
   public async reactionMessage(data: SendReactionDto) {
@@ -5013,7 +5027,7 @@ export class BaileysStartupService extends ChannelStartupService {
     }
   }
 
-  public async fetchMessages(query: Query<Message>) {
+  public async fetchMessages(query: Query<any>) {
     const keyFilters = query?.where?.key as ExtendedIMessageKey;
 
     const timestampFilter = {};

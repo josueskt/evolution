@@ -1,8 +1,8 @@
-version: "3.8"
+# version: "3.8"
 
 services:
   api:
-    container_name: evolution_api
+    container_name: evolution_api2
     image: evoapicloud/evolution-api:latest
     restart: always
     depends_on:

@@ -9,6 +9,7 @@ export class Options {
   delay?: number;
   presence?: WAPresence;
   quoted?: Quoted;
+  contextInfo?: proto.IContextInfo;
   linkPreview?: boolean;
   encoding?: boolean;
   mentionsEveryOne?: boolean;
@@ -40,6 +41,7 @@ export class Metadata {
   number: string;
   delay?: number;
   quoted?: Quoted;
+  contextInfo?: proto.IContextInfo;
   linkPreview?: boolean;
   mentionsEveryOne?: boolean;
   mentioned?: string[];

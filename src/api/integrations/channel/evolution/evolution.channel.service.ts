@@ -316,6 +316,8 @@ export class EvolutionStartupService extends ChannelStartupService {
         webhookUrl = options.webhookUrl;
       }
 
+      const contextInfo = options?.contextInfo;
+
       let audioFile;
 
       const messageId = v4();
@@ -329,6 +331,7 @@ export class EvolutionStartupService extends ChannelStartupService {
             base64: isBase64(message.media) ? message.media : null,
             mediaUrl: isURL(message.media) ? message.media : null,
             quoted,
+            contextInfo,
           },
           messageType: 'imageMessage',
           messageTimestamp: Math.round(new Date().getTime() / 1000),
@@ -343,6 +346,7 @@ export class EvolutionStartupService extends ChannelStartupService {
             base64: isBase64(message.media) ? message.media : null,
             mediaUrl: isURL(message.media) ? message.media : null,
             quoted,
+            contextInfo,
           },
           messageType: 'videoMessage',
           messageTimestamp: Math.round(new Date().getTime() / 1000),
@@ -357,6 +361,7 @@ export class EvolutionStartupService extends ChannelStartupService {
             base64: isBase64(message.media) ? message.media : null,
             mediaUrl: isURL(message.media) ? message.media : null,
             quoted,
+            contextInfo,
           },
           messageType: 'audioMessage',
           messageTimestamp: Math.round(new Date().getTime() / 1000),
@@ -378,6 +383,7 @@ export class EvolutionStartupService extends ChannelStartupService {
             base64: isBase64(message.media) ? message.media : null,
             mediaUrl: isURL(message.media) ? message.media : null,
             quoted,
+            contextInfo,
           },
           messageType: 'documentMessage',
           messageTimestamp: Math.round(new Date().getTime() / 1000),
@@ -394,6 +400,7 @@ export class EvolutionStartupService extends ChannelStartupService {
             footer: message.buttonMessage.footer,
             body: message.buttonMessage.body,
             quoted,
+            contextInfo,
           },
           messageType: 'buttonMessage',
           messageTimestamp: Math.round(new Date().getTime() / 1000),
@@ -407,6 +414,7 @@ export class EvolutionStartupService extends ChannelStartupService {
           message: {
             ...message.listMessage,
             quoted,
+            contextInfo,
           },
           messageType: 'listMessage',
           messageTimestamp: Math.round(new Date().getTime() / 1000),
@@ -420,6 +428,7 @@ export class EvolutionStartupService extends ChannelStartupService {
           message: {
             ...message,
             quoted,
+            contextInfo,
           },
           messageType: 'conversation',
           messageTimestamp: Math.round(new Date().getTime() / 1000),
@@ -545,6 +554,7 @@ export class EvolutionStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         linkPreview: data?.linkPreview,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
@@ -610,6 +620,7 @@ export class EvolutionStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         linkPreview: data?.linkPreview,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
@@ -708,6 +719,7 @@ export class EvolutionStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         linkPreview: data?.linkPreview,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
@@ -734,6 +746,7 @@ export class EvolutionStartupService extends ChannelStartupService {
         delay: data?.delay,
         presence: 'composing',
         quoted: data?.quoted,
+        contextInfo: data?.contextInfo,
         mentionsEveryOne: data?.mentionsEveryOne,
         mentioned: data?.mentioned,
       },

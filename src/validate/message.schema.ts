@@ -54,6 +54,15 @@ const quotedOptionsSchema: JSONSchema7 = {
   },
 };
 
+const contextInfoSchema: JSONSchema7 = {
+  type: 'object',
+  properties: {
+    stanzaId: { type: 'string' },
+  },
+  required: ['stanzaId'],
+  ...isNotEmpty('stanzaId'),
+};
+
 export const offerCallSchema: JSONSchema7 = {
   $id: v4(),
   type: 'object',
@@ -77,6 +86,7 @@ export const textMessageSchema: JSONSchema7 = {
       description: 'Enter a value in milliseconds',
     },
     quoted: { ...quotedOptionsSchema },
+    contextInfo: { ...contextInfoSchema },
     everyOne: { type: 'boolean', enum: [true, false] },
     mentioned: {
       type: 'array',
@@ -107,6 +117,7 @@ export const mediaMessageSchema: JSONSchema7 = {
       description: 'Enter a value in milliseconds',
     },
     quoted: { ...quotedOptionsSchema },
+    contextInfo: { ...contextInfoSchema },
     everyOne: { type: 'boolean', enum: [true, false] },
     mentioned: {
       type: 'array',
@@ -133,6 +144,7 @@ export const ptvMessageSchema: JSONSchema7 = {
       description: 'Enter a value in milliseconds',
     },
     quoted: { ...quotedOptionsSchema },
+    contextInfo: { ...contextInfoSchema },
     everyOne: { type: 'boolean', enum: [true, false] },
     mentioned: {
       type: 'array',
@@ -159,6 +171,7 @@ export const audioMessageSchema: JSONSchema7 = {
       description: 'Enter a value in milliseconds',
     },
     quoted: { ...quotedOptionsSchema },
+    contextInfo: { ...contextInfoSchema },
     everyOne: { type: 'boolean', enum: [true, false] },
     mentioned: {
       type: 'array',
@@ -209,6 +222,7 @@ export const stickerMessageSchema: JSONSchema7 = {
       description: 'Enter a value in milliseconds',
     },
     quoted: { ...quotedOptionsSchema },
+    contextInfo: { ...contextInfoSchema },
     everyOne: { type: 'boolean', enum: [true, false] },
     mentioned: {
       type: 'array',
@@ -238,6 +252,7 @@ export const locationMessageSchema: JSONSchema7 = {
       description: 'Enter a value in milliseconds',
     },
     quoted: { ...quotedOptionsSchema },
+    contextInfo: { ...contextInfoSchema },
     everyOne: { type: 'boolean', enum: [true, false] },
     mentioned: {
       type: 'array',
@@ -258,6 +273,7 @@ export const contactMessageSchema: JSONSchema7 = {
   type: 'object',
   properties: {
     number: { ...numberDefinition },
+    contextInfo: { ...contextInfoSchema },
     contact: {
       type: 'array',
       items: {
@@ -325,6 +341,7 @@ export const pollMessageSchema: JSONSchema7 = {
       description: 'Enter a value in milliseconds',
     },
     quoted: { ...quotedOptionsSchema },
+    contextInfo: { ...contextInfoSchema },
     everyOne: { type: 'boolean', enum: [true, false] },
     mentioned: {
       type: 'array',
@@ -382,6 +399,7 @@ export const listMessageSchema: JSONSchema7 = {
       description: 'Enter a value in milliseconds',
     },
     quoted: { ...quotedOptionsSchema },
+    contextInfo: { ...contextInfoSchema },
     everyOne: { type: 'boolean', enum: [true, false] },
     mentioned: {
       type: 'array',
@@ -406,6 +424,7 @@ export const buttonsMessageSchema: JSONSchema7 = {
     title: { type: 'string' },
     description: { type: 'string' },
     footer: { type: 'string' },
+    contextInfo: { ...contextInfoSchema },
     buttons: {
       type: 'array',
       items: {
