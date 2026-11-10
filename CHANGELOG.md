@@ -1,5 +1,9 @@
 # 2.3.7 (2025-12-05)
 
+### Fixed
+
+* **Baileys status stanzas**: Acknowledge top-level `status` stanzas to prevent WhatsApp from closing the stream after leaving them pending.
+
 ### Features
 
 * **WhatsApp Business Meta Templates**: Add update and delete endpoints for Meta templates

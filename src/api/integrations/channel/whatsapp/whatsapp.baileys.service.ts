@@ -249,6 +249,7 @@ export class BaileysStartupService extends ChannelStartupService {
   private readonly msgRetryCounterCache: CacheStore = new NodeCache();
   private readonly userDevicesCache: CacheStore = new NodeCache({ stdTTL: 300000, useClones: false });
   private endSession = false;
+  private reconnecting = false;
   private logBaileys = this.configService.get<Log>('LOG').BAILEYS;
   private eventProcessingQueue: Promise<void> = Promise.resolve();
 
@@ -428,7 +429,24 @@ export class BaileysStartupService extends ChannelStartupService {
       const codesToNotReconnect = [DisconnectReason.loggedOut, DisconnectReason.forbidden, 402, 406];
       const shouldReconnect = !codesToNotReconnect.includes(statusCode);
       if (shouldReconnect) {
-        await this.connectToWhatsapp(this.phoneNumber);
+        if (this.reconnecting) {
+          return;
+        }
+
+        this.reconnecting = true;
+        this.endSession = true;
+        const previousClient = this.client;
+
+        try {
+          previousClient?.ws?.close();
+          previousClient?.end(new Error('reconnect'));
+          await this.connectToWhatsapp(this.phoneNumber);
+        } catch (error) {
+          this.logger.error(['Baileys reconnection failed', error?.message, error?.stack]);
+          this.stateConnection = { state: 'close', statusReason: statusCode ?? 500 };
+        } finally {
+          this.reconnecting = false;
+        }
       } else {
         this.sendDataWebhook(Events.STATUS_INSTANCE, {
           instance: this.instance.name,
@@ -703,6 +721,12 @@ export class BaileysStartupService extends ChannelStartupService {
 
     this.eventHandler();
 
+    this.client.ws.on('CB:status', (node) => {
+      this.client.sendMessageAck(node).catch((error) => {
+        this.logger.error(['Failed to acknowledge WhatsApp status stanza', error?.message, error?.stack]);
+      });
+    });
+
     this.client.ws.on('CB:call', (packet) => {
       console.log('CB:call', packet);
       const payload = { event: 'CB:call', packet: packet };
@@ -722,10 +746,7 @@ export class BaileysStartupService extends ChannelStartupService {
 
   public async connectToWhatsapp(number?: string): Promise<WASocket> {
     try {
-      this.loadChatwoot();
-      this.loadSettings();
-      this.loadWebhook();
-      this.loadProxy();
+      await Promise.all([this.loadChatwoot(), this.loadSettings(), this.loadWebhook(), this.loadProxy()]);
 
       // Remontar o messageProcessor para garantir que está funcionando após reconexão
       this.messageProcessor.mount({
@@ -1900,7 +1921,7 @@ export class BaileysStartupService extends ChannelStartupService {
             }
 
             if (events['connection.update']) {
-              this.connectionUpdate(events['connection.update']);
+              await this.connectionUpdate(events['connection.update']);
             }
 
             if (events['creds.update']) {
