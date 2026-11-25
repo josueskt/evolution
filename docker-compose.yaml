@@ -20,14 +20,14 @@ services:
     expose:
       - "8080"
 
-  frontend:
-    container_name: evolution_frontend
-    image: evoapicloud/evolution-manager:latest
-    restart: always
-    ports:
-      - "3000:80"
-    networks:
-      - evolution-net
+  # frontend:
+  #   container_name: evolution_frontend
+  #   image: evoapicloud/evolution-manager:latest
+  #   restart: always
+  #   ports:
+  #     - "3000:80"
+  #   networks:
+  #     - evolution-net
 
   redis:
     container_name: evolution_redis
@@ -80,5 +80,12 @@ networks:
   evolution-net:
     name: evolution-net
     driver: bridge
+
   dokploy-network:
+    internal: true
+    
+  internal_prod:
+    external: true
+
+  internal:
     external: true
