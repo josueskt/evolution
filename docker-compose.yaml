@@ -86,6 +86,8 @@ networks:
     
   internal_prod:
     external: true
+    name: internal_prod
 
   internal:
     external: true
+    name: internal
