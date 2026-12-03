@@ -20,6 +20,7 @@ import { Logger } from '@config/logger.config';
 import { ROOT_DIR } from '@config/path.config';
 import * as Sentry from '@sentry/node';
 import { ServerUP } from '@utils/server-up';
+import { installSoundStickerDecoder } from '@utils/soundSticker';
 import axios from 'axios';
 import compression from 'compression';
 import cors from 'cors';
@@ -31,6 +32,7 @@ async function initWA() {
 }
 
 async function bootstrap() {
+  installSoundStickerDecoder();
   const logger = new Logger('SERVER');
   const app = express();
 

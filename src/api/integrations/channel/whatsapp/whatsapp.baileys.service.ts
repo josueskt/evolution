@@ -81,11 +81,14 @@ import ffmpegPath from '@ffmpeg-installer/ffmpeg';
 import { Boom } from '@hapi/boom';
 import { createId as cuid } from '@paralleldrive/cuid2';
 import { createJid } from '@utils/createJid';
+import { decryptMessageEdit } from '@utils/decryptMessageEdit';
+import { deserializeMessageBuffers } from '@utils/deserializeMessageBuffers';
 import { fetchLatestWaWebVersion } from '@utils/fetchLatestWaWebVersion';
 import { makeProxyAgent, makeProxyAgentUndici } from '@utils/makeProxyAgent';
 import { getOnWhatsappCache, saveOnWhatsappCache } from '@utils/onWhatsappCache';
 import { status } from '@utils/renderStatus';
 import { sendTelemetry } from '@utils/sendTelemetry';
+import { normalizeSoundSticker } from '@utils/soundSticker';
 import useMultiFileAuthStatePrisma from '@utils/use-multi-file-auth-state-prisma';
 import { AuthStateProvider } from '@utils/use-multi-file-auth-state-provider-files';
 import { useMultiFileAuthStateRedisDb } from '@utils/use-multi-file-auth-state-redis-db';
@@ -1106,6 +1109,7 @@ export class BaileysStartupService extends ChannelStartupService {
     ) => {
       try {
         for (const received of messages) {
+          if (received.message) received.message = normalizeSoundSticker(received.message);
           if (
             received?.messageStubParameters?.some?.((param) =>
               [
@@ -1140,8 +1144,39 @@ export class BaileysStartupService extends ChannelStartupService {
             }
           }
 
-          const editedMessage =
+          let editedMessage: proto.Message.IProtocolMessage =
             received?.message?.protocolMessage || received?.message?.editedMessage?.message?.protocolMessage;
+
+          const secretEncryptedMessage =
+            received?.message?.secretEncryptedMessage ||
+            received?.message?.editedMessage?.message?.secretEncryptedMessage ||
+            received?.message?.protocolMessage?.editedMessage?.secretEncryptedMessage;
+
+          if (
+            secretEncryptedMessage?.secretEncType === proto.Message.SecretEncryptedMessage.SecretEncType.MESSAGE_EDIT
+          ) {
+            const targetKey = secretEncryptedMessage.targetMessageKey;
+            try {
+              if (!targetKey?.id) throw new Error('Secret encrypted edit is missing its target');
+              const original = (await this.getMessage(targetKey, true)) as proto.IWebMessageInfo;
+              const decrypted = decryptMessageEdit(
+                secretEncryptedMessage,
+                original,
+                received.key,
+                this.instance.wuid,
+                this.client.user?.lid,
+              );
+              const content = decrypted.protocolMessage?.editedMessage || decrypted;
+              editedMessage = {
+                key: original.key,
+                type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+                editedMessage: content,
+              };
+            } catch (error) {
+              this.logger.warn(`Failed to decrypt secret message edit: ${error?.message}`);
+              continue;
+            }
+          }
 
           if (editedMessage) {
             if (this.configService.get<Chatwoot>('CHATWOOT').ENABLED && this.localChatwoot?.enabled)
@@ -1166,7 +1201,19 @@ export class BaileysStartupService extends ChannelStartupService {
               await this.prismaRepository.message.update({
                 where: { id: (oldMessage as any).id },
                 data: {
-                  message: editedMessage.editedMessage as any,
+                  message: {
+                    ...editedMessage.editedMessage,
+                    messageContextInfo: {
+                      ...(oldMessage as proto.IWebMessageInfo).message?.messageContextInfo,
+                      ...editedMessage.editedMessage?.messageContextInfo,
+                      ...((oldMessage as proto.IWebMessageInfo).message?.messageContextInfo?.messageSecret
+                        ? {
+                            messageSecret: (oldMessage as proto.IWebMessageInfo).message.messageContextInfo
+                              .messageSecret,
+                          }
+                        : {}),
+                    },
+                  } as any,
                   messageTimestamp: editedMessageTimestamp,
                   status: 'EDITED',
                 },
@@ -4645,46 +4692,8 @@ export class BaileysStartupService extends ChannelStartupService {
     throw new Error('Method not available in the Baileys service');
   }
 
-  private deserializeMessageBuffers(obj: any): any {
-    if (obj === null || obj === undefined) {
-      return obj;
-    }
-
-    if (typeof obj === 'object' && !Array.isArray(obj) && !Buffer.isBuffer(obj)) {
-      const keys = Object.keys(obj);
-      const isIndexedObject = keys.every((key) => !isNaN(Number(key)));
-
-      if (isIndexedObject && keys.length > 0) {
-        const values = keys.sort((a, b) => Number(a) - Number(b)).map((key) => obj[key]);
-        return new Uint8Array(values);
-      }
-    }
-
-    // Is Buffer?, converter to Uint8Array
-    if (Buffer.isBuffer(obj)) {
-      return new Uint8Array(obj);
-    }
-
-    // Process arrays recursively
-    if (Array.isArray(obj)) {
-      return obj.map((item) => this.deserializeMessageBuffers(item));
-    }
-
-    // Process objects recursively
-    if (typeof obj === 'object') {
-      const converted: any = {};
-      for (const key in obj) {
-        if (Object.prototype.hasOwnProperty.call(obj, key)) {
-          converted[key] = this.deserializeMessageBuffers(obj[key]);
-        }
-      }
-      return converted;
-    }
-
-    return obj;
-  }
-
   private prepareMessage(message: proto.IWebMessageInfo): any {
+    if (message.message) message.message = normalizeSoundSticker(message.message);
     const contentType = getContentType(message.message);
     const contentMsg = message?.message[contentType] as any;
 
@@ -4696,8 +4705,8 @@ export class BaileysStartupService extends ChannelStartupService {
           ? 'Você'
           : message?.participant || (message.key?.participant ? message.key.participant.split('@')[0] : null)),
       status: status[message.status],
-      message: this.deserializeMessageBuffers({ ...message.message }),
-      contextInfo: this.deserializeMessageBuffers(contentMsg?.contextInfo),
+      message: deserializeMessageBuffers({ ...message.message }),
+      contextInfo: deserializeMessageBuffers(contentMsg?.contextInfo),
       messageType: contentType || 'unknown',
       messageTimestamp: Long.isLong(message.messageTimestamp)
         ? message.messageTimestamp.toNumber()
